@@ -78,6 +78,7 @@ function drawUI() {
 
 function executeControlCommand(command) {
   let changed = false;
+  const wasRunning = isRunning;
 
   if (command === 'toggle-run') {
     isRunning = !isRunning;
@@ -107,7 +108,15 @@ function executeControlCommand(command) {
     changed = true;
   }
 
-  if (changed) updateControlSurface(true);
+  if (changed) {
+    updateControlSurface(true);
+    if (!isRunning) {
+      if (wasRunning) noLoop();
+      redraw();
+    } else if (!wasRunning) {
+      loop();
+    }
+  }
   return changed;
 }
 

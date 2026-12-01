@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.resolve(__dirname, '../..', 'automaton_dynamic_grid.js'), 'utf8');
 
 function loadAutomaton() {
-  const context = { console };
+  const context = { console, noLoop() {}, loop() {}, redraw() {} };
   vm.createContext(context);
   vm.runInContext(source + `
     globalThis.__audit = {

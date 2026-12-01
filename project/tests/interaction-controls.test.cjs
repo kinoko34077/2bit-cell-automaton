@@ -14,6 +14,14 @@ function loadAutomaton() {
     min: Math.min,
     max: Math.max,
     key: '',
+    noLoop() { context.looping = false; context.stops++; },
+    loop() { context.looping = true; context.starts++; },
+    redraw() { context.redraws++; context.draw(); },
+    looping: true, stops: 0, starts: 0, redraws: 0, rectangles: 0,
+    background() {}, fill() {}, rect() { context.rectangles++; },
+    textSize() {}, textAlign() {}, text() {},
+    random: () => 1, shuffle: values => values,
+    LEFT: 'left', height: 640, map: (v, a, b, c, d) => c + (v-a)*(d-c)/(b-a),
   };
   vm.createContext(context);
   vm.runInContext(source + `
@@ -62,7 +70,11 @@ function loadAutomaton() {
       },
     };
   `, context, {filename: 'automaton_dynamic_grid.js'});
-  return context.__controlsAudit;
+  return Object.assign(context.__controlsAudit, {
+    rendering: () => ({looping: context.looping, stops: context.stops, starts: context.starts,
+      redraws: context.redraws, rectangles: context.rectangles}),
+    tick: () => { if (context.looping) context.draw(); },
+  });
 }
 
 test('speed is an explicit integer generations-per-frame model bounded to 1..10', () => {
@@ -91,6 +103,46 @@ test('successful rewind auto-pauses and leaves the restored generation visible',
   assert.equal(changed, true);
   assert.equal(automaton.generation(), 0);
   assert.equal(automaton.running(), false);
+});
+
+test('paused loop stops idle drawing and redraws only for effective controls', () => {
+  const automaton = loadAutomaton();
+  automaton.reset();
+  automaton.prepareRewind();
+  assert.equal(automaton.command('toggle-run'), true);
+  const paused = automaton.rendering();
+  assert.deepEqual(paused, {looping: false, stops: 1, starts: 0, redraws: 1, rectangles: 192 * 128});
+  for (let i = 0; i < 60; i++) automaton.tick();
+  assert.deepEqual(automaton.rendering(), paused);
+  assert.equal(automaton.generation(), 1);
+  assert.equal(automaton.command('slower'), false);
+  assert.equal(automaton.command('unknown'), false);
+  assert.deepEqual(automaton.rendering(), paused);
+  automaton.command('faster');
+  automaton.command('toggle-alpha');
+  automaton.command('rewind');
+  assert.equal(automaton.generation(), 0);
+  assert.deepEqual(automaton.rendering(), {
+    looping: false, stops: 1, starts: 0, redraws: 4, rectangles: 4 * 192 * 128
+  });
+  assert.equal(automaton.command('rewind'), false);
+  assert.equal(automaton.rendering().redraws, 4);
+  automaton.command('toggle-run');
+  assert.equal(automaton.rendering().starts, 1);
+  assert.equal(automaton.rendering().looping, true);
+  automaton.tick();
+  assert.equal(automaton.generation(), 2);
+});
+
+test('rewinding while running stops continuous drawing and paints restored generation', () => {
+  const automaton = loadAutomaton();
+  automaton.reset();
+  automaton.prepareRewind();
+  automaton.command('rewind');
+  assert.equal(automaton.generation(), 0);
+  assert.deepEqual(automaton.rendering(), {
+    looping: false, stops: 1, starts: 0, redraws: 1, rectangles: 192 * 128
+  });
 });
 
 test('keyboard shortcuts use the same command boundary and suppress browser defaults', () => {

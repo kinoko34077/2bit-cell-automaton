@@ -13,6 +13,7 @@ Last verified: 2026-10-03 — focus-aware keyboard interaction repair
 - Rewinding discards the abandoned future timeline so generation and history position remain aligned when execution resumes
 - Successful rewind auto-pauses so the restored generation remains visible until explicit resume
 - Paused simulation stops the existing p5 draw loop; effective controls redraw once without advancing generations, and resume restarts the existing loop (#25).
+- Each frame clears the background once; empty state-0 cells no longer issue redundant black fill/rectangle commands. Active cell colors, Alpha, fixed coordinates, and HUD order remain unchanged (#29).
 - Complete snapshots use compact byte arrays for grid and fire timers
 - Rewind history is bounded by a configurable 5 MiB raw snapshot payload budget
 - History tracks the absolute first retained generation after oldest snapshots are trimmed

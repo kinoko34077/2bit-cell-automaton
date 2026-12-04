@@ -255,7 +255,7 @@ function updateGrid() {
 
 function drawCell(x, y, state) {
   switch (state) {
-    case 0: fill(0); break;
+    case 0: return; // background(0) が描画済みなので空セルの黒矩形は不要。
     case 1: fill(50, 50, 200); break;
     case 2: fill(100, 200, 100); break;
     case 3:

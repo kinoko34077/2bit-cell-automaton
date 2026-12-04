@@ -18,7 +18,10 @@ function loadAutomaton() {
     loop() { context.looping = true; context.starts++; },
     redraw() { context.redraws++; context.draw(); },
     looping: true, stops: 0, starts: 0, redraws: 0, rectangles: 0,
-    background() {}, fill() {}, rect() { context.rectangles++; },
+    paint: [],
+    background(...args) { context.paint.push(['background', ...args]); },
+    fill(...args) { context.paint.push(['fill', ...args]); },
+    rect(...args) { context.rectangles++; context.paint.push(['rect', ...args]); },
     textSize() {}, textAlign() {}, text() {},
     random: () => 1, shuffle: values => values,
     LEFT: 'left', height: 640, map: (v, a, b, c, d) => c + (v-a)*(d-c)/(b-a),
@@ -64,6 +67,15 @@ function loadAutomaton() {
         isRunning = true;
       },
       generation() { return generation; },
+      setCell(x, y, state, timer = 0) {
+        grid[x][y] = state;
+        fireTimers[x][y] = timer;
+      },
+      paintFrame(alpha) {
+        isRunning = false;
+        showAlpha = alpha;
+        draw();
+      },
       press(value, event = undefined) {
         key = value;
         return keyPressed(event);
@@ -74,6 +86,7 @@ function loadAutomaton() {
     rendering: () => ({looping: context.looping, stops: context.stops, starts: context.starts,
       redraws: context.redraws, rectangles: context.rectangles}),
     tick: () => { if (context.looping) context.draw(); },
+    paint: () => context.paint.slice(),
   });
 }
 
@@ -111,7 +124,7 @@ test('paused loop stops idle drawing and redraws only for effective controls', (
   automaton.prepareRewind();
   assert.equal(automaton.command('toggle-run'), true);
   const paused = automaton.rendering();
-  assert.deepEqual(paused, {looping: false, stops: 1, starts: 0, redraws: 1, rectangles: 192 * 128});
+  assert.deepEqual(paused, {looping: false, stops: 1, starts: 0, redraws: 1, rectangles: 1});
   for (let i = 0; i < 60; i++) automaton.tick();
   assert.deepEqual(automaton.rendering(), paused);
   assert.equal(automaton.generation(), 1);
@@ -123,7 +136,7 @@ test('paused loop stops idle drawing and redraws only for effective controls', (
   automaton.command('rewind');
   assert.equal(automaton.generation(), 0);
   assert.deepEqual(automaton.rendering(), {
-    looping: false, stops: 1, starts: 0, redraws: 4, rectangles: 4 * 192 * 128
+    looping: false, stops: 1, starts: 0, redraws: 4, rectangles: 3
   });
   assert.equal(automaton.command('rewind'), false);
   assert.equal(automaton.rendering().redraws, 4);
@@ -141,7 +154,7 @@ test('rewinding while running stops continuous drawing and paints restored gener
   automaton.command('rewind');
   assert.equal(automaton.generation(), 0);
   assert.deepEqual(automaton.rendering(), {
-    looping: false, stops: 1, starts: 0, redraws: 1, rectangles: 192 * 128
+    looping: false, stops: 1, starts: 0, redraws: 1, rectangles: 0
   });
 });
 
@@ -198,4 +211,29 @@ test('visible controls and responsive canvas presentation are available without 
   assert.match(html, /id="automaton-status"/);
   assert.match(html, /canvas[^}]*max-width:\s*100%/s);
   assert.match(html, /canvas[^}]*height:\s*auto/s);
+});
+
+test('empty cells need only the existing black background; active cells preserve coordinates and colors', () => {
+  for (const alpha of [false, true]) {
+    const automaton = loadAutomaton();
+    automaton.reset();
+    automaton.setCell(1, 2, 1);
+    automaton.setCell(3, 4, 2);
+    automaton.setCell(5, 6, 3, 25);
+    automaton.paintFrame(alpha);
+    assert.deepEqual(JSON.parse(JSON.stringify(automaton.paint())), [
+      ['background', 0],
+      ['fill', 50, 50, 200], ['rect', 5, 10, 5, 5],
+      ['fill', 100, 200, 100], ['rect', 15, 20, 5, 5],
+      alpha ? ['fill', 150, 150, 150, 85] : ['fill', 150], ['rect', 25, 30, 5, 5],
+      ['fill', 255],
+    ]);
+    assert.equal(automaton.rendering().rectangles, 3);
+    assert.equal(automaton.generation(), 0);
+  }
+  const empty = loadAutomaton();
+  empty.reset();
+  empty.paintFrame(false);
+  assert.equal(empty.rendering().rectangles, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(empty.paint())), [['background', 0], ['fill', 255]]);
 });

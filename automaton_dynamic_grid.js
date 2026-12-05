@@ -14,6 +14,14 @@ const MIN_GENERATIONS_PER_FRAME = 1;
 const MAX_GENERATIONS_PER_FRAME = 10;
 let generationsPerFrame = 1;
 const FIRE_LIFESPAN = 75;
+// Fixed candidates: p5 shuffle makes a shallow copy by default.
+const SINGLE_DIRECTIONS = [[0,-1],[0,1],[1,0],[-1,0]];
+const PAIRED_DIRECTIONS = [
+  [[0, -1], [1, 0]], // 上右
+  [[1, 0], [0, 1]], // 右下
+  [[0, 1], [-1, 0]], // 下左
+  [[-1, 0], [0, -1]] // 左上
+];
 let showAlpha = false; // 発火体の透明度表示切り替え
 
 const HISTORY_MEMORY_BUDGET_BYTES = 5 * 1024 * 1024;
@@ -218,19 +226,14 @@ function updateGrid() {
       if (me === 0 && random() < spontaneousRate) {
         nextGrid[x][y] = 1;
       } else if (me === 1) {
-        let directions = shuffle([[0,-1],[0,1],[1,0],[-1,0]]);
+        let directions = shuffle(SINGLE_DIRECTIONS);
         let [dx, dy] = directions[0];
         let nx = x + dx;
         let ny = y + dy;
         if (grid[nx][ny] < 3) nextGrid[nx][ny] = min(grid[nx][ny] + 1, 3);
         nextGrid[x][y] = 1;
       } else if (me === 2) {
-        let pairs = shuffle([
-          [[0, -1], [1, 0]], // 上右
-          [[1, 0], [0, 1]],  // 右下
-          [[0, 1], [-1, 0]], // 下左
-          [[-1, 0], [0, -1]] // 左上
-        ]);
+        let pairs = shuffle(PAIRED_DIRECTIONS);
         for (let [dx, dy] of pairs[0]) {
           let nx = x + dx;
           let ny = y + dy;

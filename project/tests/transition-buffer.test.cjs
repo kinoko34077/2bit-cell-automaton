@@ -6,11 +6,11 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.resolve(__dirname, '../..', 'automaton_dynamic_grid.js'), 'utf8');
 
-function loadAutomaton() {
+function loadAutomaton(shuffleCandidates = values => values) {
   const context = {
     console,
     random: () => 1,
-    shuffle: values => values,
+    shuffle: shuffleCandidates,
     min: Math.min,
     max: Math.max,
     background() {},
@@ -110,4 +110,41 @@ test('the rendered board, HUD and history describe the same generation at both s
     assert.equal(frame.historyTimer, expectedTimer);
     assert.match(frame.hud, new RegExp('^t = ' + expectedGeneration + ' \\| '));
   }
+});
+
+test('fixed direction candidates are reused without changing their order or transition destinations', () => {
+  const single = [[0,-1],[0,1],[1,0],[-1,0]];
+  const paired = [[[0,-1],[1,0]],[[1,0],[0,1]],[[0,1],[-1,0]],[[-1,0],[0,-1]]];
+  const references = new Set();
+  let index = 0;
+  let expected;
+  let calls = 0;
+  const automaton = loadAutomaton(values => {
+    calls++;
+    references.add(values);
+    assert.deepEqual(JSON.parse(JSON.stringify(values)), expected);
+    // p5 1.6.0 default shuffle copies the outer array and swaps its elements.
+    // Exercise each possible first candidate without touching the input.
+    const copy = values.slice();
+    [copy[0], copy[index]] = [copy[index], copy[0]];
+    return copy;
+  });
+  for (let repeat = 0; repeat < 2; repeat++) {
+    for (const state of [1, 2]) {
+      expected = state === 1 ? single : paired;
+      for (index = 0; index < 4; index++) {
+        automaton.reset();
+        automaton.setCell(10, 10, state);
+        automaton.step();
+        assert.equal(automaton.stateAt(10, 10), state);
+        const destinations = state === 1 ? [single[index]] : paired[index];
+        for (const [dx,dy] of single) {
+          const chosen = destinations.some(([x,y]) => x === dx && y === dy);
+          assert.equal(automaton.stateAt(10+dx, 10+dy), chosen ? 1 : 0);
+        }
+      }
+    }
+  }
+  assert.equal(calls,16);
+  assert.equal(references.size,2);
 });

@@ -17,6 +17,7 @@ Last verified: 2026-10-03 — focus-aware keyboard interaction repair
 - Complete snapshots use compact byte arrays for grid and fire timers
 - Rewind history is bounded by a configurable 5 MiB raw snapshot payload budget
 - History tracks the absolute first retained generation after oldest snapshots are trimmed
+- Fixed-size complete rewind snapshots derive retained raw payload from the retained count and one snapshot size, without a full history scan or additional counter (#33).
 - Runtime speed is an explicit integer `1..10` generations/frame model; default `1` preserves the former effective one-update-per-frame behavior
 - Keyboard and visible pointer/touch controls share one named command boundary for run/pause, speed, rewind and Alpha display
 - Consumed keyboard shortcuts suppress browser default scrolling only when the global shortcut is actually handled; focused interactive/editable controls retain native keyboard ownership

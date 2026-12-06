@@ -62,6 +62,23 @@ function loadAutomaton() {
           hasLookup: typeof getHistorySnapshot === 'function'
         };
       },
+      countSizing(action, budget) {
+        const original = getHistorySnapshotByteSize;
+        let calls = 0;
+        let result;
+        getHistorySnapshotByteSize = function(snapshot) {
+          calls++;
+          return original(snapshot);
+        };
+        try {
+          if (action === 'total') result = getHistoryTotalByteSize();
+          if (action === 'capture') recordHistorySnapshot(generation, createHistorySnapshot());
+          if (action === 'trim') trimHistoryToBudget(budget);
+        } finally {
+          getHistorySnapshotByteSize = original;
+        }
+        return { calls, result };
+      },
       historyMetrics() {
         const totalBytes = history.reduce((total, snapshot) => {
           if (!snapshot) return total;
@@ -145,4 +162,39 @@ test('history stays within the 5 MiB budget and advances its absolute start gene
   const oldest = JSON.parse(JSON.stringify(automaton.stateAt(10, 10)));
   assert.equal(oldest.generation, metrics.historyStartGeneration);
   assert.equal(oldest.historyStartGeneration, metrics.historyStartGeneration);
+});
+
+
+test('fixed-size complete history accounting needs no full snapshot scan', () => {
+  const automaton = loadAutomaton();
+  automaton.reset();
+  assert.equal(automaton.countSizing('total').result, 0);
+  const bytes = 2 * 192 * 128;
+  const capacity = Math.floor(5 * 1024 * 1024 / bytes);
+  function check() {
+    const metrics = automaton.historyMetrics(); // Independent old reduce.
+    const total = automaton.countSizing('total');
+    assert.equal(total.result, metrics.totalBytes);
+    assert.equal(total.calls, metrics.historyLength ? 1 : 0);
+    assert.equal(metrics.totalBytes, metrics.historyLength * bytes);
+    return metrics;
+  }
+  for (let i = 0; i < capacity; i++) {
+    automaton.setGeneration(i);
+    automaton.capture();
+  }
+  assert.equal(check().historyLength, capacity);
+  automaton.setGeneration(capacity);
+  assert.equal(automaton.countSizing('capture').calls, 2);
+  assert.equal(check().historyStartGeneration, 1);
+  automaton.rewind();
+  assert.equal(check().historyLength, capacity - 1);
+  automaton.setGeneration(capacity);
+  automaton.capture();
+  assert.equal(check().historyLength, capacity);
+  automaton.countSizing('trim', 2 * bytes);
+  assert.equal(check().historyLength, 2);
+  automaton.countSizing('trim', 0);
+  assert.equal(check().historyLength, 1);
+  assert.equal(check().historyStartGeneration, capacity);
 });

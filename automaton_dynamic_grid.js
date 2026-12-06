@@ -301,7 +301,9 @@ function getHistorySnapshotByteSize(snapshot) {
 }
 
 function getHistoryTotalByteSize() {
-  return history.reduce((total, snapshot) => total + getHistorySnapshotByteSize(snapshot), 0);
+  // Every recorded complete snapshot has the same two fixed-size byte grids.
+  // The retained generation sequence is contiguous (trim/rewind remove ends).
+  return history.length === 0 ? 0 : history.length * getHistorySnapshotByteSize(history[0]);
 }
 
 function historyIndexForGeneration(targetGeneration) {
